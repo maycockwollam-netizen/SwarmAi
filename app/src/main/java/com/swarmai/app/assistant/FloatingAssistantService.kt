@@ -10,6 +10,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -86,13 +87,23 @@ class FloatingAssistantService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Log.d(TAG, "SERVICE_STARTED (api=${Build.VERSION.SDK_INT}, overlay=${Settings.canDrawOverlays(this)})")
         if (!Settings.canDrawOverlays(this)) {
+            Log.e(TAG, "BUBBLE_ADD_FAILED -> overlay permission missing at service start")
             AssistantServiceState.setRunning(false)
             stopSelf()
             return START_NOT_STICKY
         }
         startForeground(NOTIFICATION_ID, buildNotification())
-        if (overlayView == null) attachOverlay()
+        if (overlayView == null) {
+            try {
+                attachOverlay()
+            } catch (e: Exception) {
+                Log.e(TAG, "BUBBLE_ADD_FAILED -> ${e.message}", e)
+                AssistantServiceState.setRunning(false)
+                stopSelf()
+            }
+        }
         return START_STICKY
     }
 
@@ -107,6 +118,12 @@ class FloatingAssistantService : Service() {
     }
 
     private fun attachOverlay() {
+        // Xác minh lại quyền ngay trước khi thêm View — tránh SecurityException.
+        if (!Settings.canDrawOverlays(this)) {
+            Log.e(TAG, "BUBBLE_ADD_FAILED -> overlay permission revoked before addView")
+            throw IllegalStateException("Overlay permission không có ngay trước khi thêm bong bóng")
+        }
+        Log.d(TAG, "BUBBLE_ADD_REQUESTED")
         val density = resources.displayMetrics.density
         val startX = (resources.displayMetrics.widthPixels - 72 * density).toInt()
         val startY = (resources.displayMetrics.heightPixels * 0.28f).toInt()
@@ -134,6 +151,7 @@ class FloatingAssistantService : Service() {
         windowManager.addView(composeView, params)
         overlayView = composeView
         overlayParams = params
+        Log.d(TAG, "BUBBLE_ADDED (view added to WindowManager)")
     }
 
     private fun animatePositionTo(targetX: Int) {
@@ -174,5 +192,6 @@ class FloatingAssistantService : Service() {
     companion object {
         private const val CHANNEL_ID = "floating_assistant"
         private const val NOTIFICATION_ID = 20241205
+        private const val TAG = "SwarmAssistant"
     }
 }

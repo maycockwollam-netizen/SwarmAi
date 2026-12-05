@@ -1,35 +1,113 @@
 package com.swarmai.app.assistant
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+private const val TAG = "SwarmAssistant"
+
+/** Hành động quyết định khi người dùng tương tác nút assistant. */
+enum class AssistantAction { OpenOverlaySettings, Start, Stop }
+
+/**
+ * Logic thuần — không phụ thuộc Android, dễ kiểm thử.
+ * Dựa trên trạng thái THỰC của hệ thống (không dùng trạng thái cache).
+ */
+fun decideAssistantAction(overlayGranted: Boolean, isRunning: Boolean): AssistantAction = when {
+    !overlayGranted -> AssistantAction.OpenOverlaySettings
+    isRunning -> AssistantAction.Stop
+    else -> AssistantAction.Start
+}
 
 /**
  * Điều khiển khởi động / dừng Floating Assistant từ Main App.
- * Cùng runtime: chỉ bật/tắt [FloatingAssistantService]; panel và agent
- * đọc chung [AssistantServiceState] + AppContainer.
+ *
+ * - Không "giả lập" trạng thái service: trạng thái running do service báo
+ *   qua [AssistantServiceState]; controller chỉ ghi error khi khởi động thất bại.
+ * - Mỗi lần gọi đều kiểm tra quyền Overlay THỰC tế (không cache).
  */
 object FloatingAssistantController {
 
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
     val isRunning: StateFlow<Boolean> = AssistantServiceState.isRunning
 
-    /** Overlay permission đã được cấp trên Android hiện tại? */
+    fun clearLastError() {
+        _lastError.value = null
+    }
+
     fun canDrawOverlays(context: Context): Boolean =
         Settings.canDrawOverlays(context.applicationContext)
 
-    fun start(context: Context) {
+    fun canPostNotifications(context: Context): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context.applicationContext,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+
+    /**
+     * Mở đúng trang cài đặt quyền hiển thị trên ứng dụng khác của ứng dụng này.
+     * Dou và bọc ngoại lệ để không tạo vòng lặp / crash.
+     */
+    fun openOverlaySettings(context: Context) {
         val appContext = context.applicationContext
-        if (!canDrawOverlays(appContext)) return
-        AssistantServiceState.setRunning(true)
-        ContextCompat.startForegroundService(
-            appContext,
-            Intent(appContext, FloatingAssistantService::class.java),
-        )
+        Log.d(TAG, "OVERLAY_PERMISSION_MISSING -> open settings")
+        runCatching {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:${appContext.packageName}"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            appContext.startActivity(intent)
+        }.onFailure { e ->
+            Log.e(TAG, "OPEN_OVERLAY_SETTINGS_FAILED -> ${e.message}")
+            _lastError.value = "Không thể mở cài đặt quyền hiển thị nổi."
+        }
+    }
+
+    /**
+     * Khởi động FloatingAssistantService. Trả về false nếu thiếu quyền hoặc
+     * service không khởi động được; lưu lỗi vào [lastError] để UI hiển thị.
+     */
+    fun start(context: Context): Boolean {
+        val appContext = context.applicationContext
+        Log.d(TAG, "START_REQUESTED")
+        if (!canDrawOverlays(appContext)) {
+            Log.d(TAG, "OVERLAY_PERMISSION_MISSING -> start refused (không giả lập)")
+            _lastError.value = "Chưa có quyền hiển thị trên ứng dụng khác."
+            AssistantServiceState.setRunning(false)
+            return false
+        }
+        Log.d(TAG, "OVERLAY_PERMISSION_GRANTED -> SERVICE_START_REQUESTED (api=${Build.VERSION.SDK_INT})")
+        return try {
+            ContextCompat.startForegroundService(
+                appContext,
+                Intent(appContext, FloatingAssistantService::class.java),
+            )
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "SERVICE_START_FAILED -> ${e.message}")
+            AssistantServiceState.setRunning(false)
+            _lastError.value = "Không thể khởi động Floating Assistant: ${e.message}"
+            false
+        }
     }
 
     fun stop(context: Context) {
+        Log.d(TAG, "STOP_REQUESTED")
         context.applicationContext.stopService(
             Intent(context.applicationContext, FloatingAssistantService::class.java),
         )
