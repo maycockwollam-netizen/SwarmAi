@@ -27,6 +27,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -64,6 +65,12 @@ fun SettingsScreen(
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "Tùy chỉnh SWARM AI theo cách của bạn.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(20.dp))
 
         val configuredCount = providers.count { it.isConfigured }
@@ -73,10 +80,10 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Chế độ giao diện",
+                    text = "Chế độ",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
@@ -86,10 +93,7 @@ fun SettingsScreen(
                         SegmentedButton(
                             selected = themeMode == mode,
                             onClick = { viewModel.setThemeMode(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = ThemeMode.entries.size,
-                            ),
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
                         ) {
                             Text(mode.label, style = MaterialTheme.typography.labelMedium)
                         }
@@ -98,7 +102,7 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        SettingsSpacer()
         SettingsSection("Trí tuệ nhân tạo") {
             SettingsRow(
                 icon = Icons.Outlined.Cloud,
@@ -108,7 +112,7 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        SettingsSpacer()
         SettingsSection("Agent") {
             SwitchRow(
                 icon = Icons.Outlined.SmartToy,
@@ -126,7 +130,7 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        SettingsSpacer()
         SettingsSection("Workspace") {
             SwitchRow(
                 icon = Icons.Outlined.Palette,
@@ -145,12 +149,12 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(20.dp))
-        SettingsSection("Quyền truy cập") {
+        SettingsSpacer()
+        SettingsSection("Quyền riêng tư & bảo mật") {
             SettingsRow(
                 icon = Icons.Outlined.Security,
                 title = "Hiển thị trên ứng dụng khác",
-                subtitle = "Trợ lý nổi SWARM AI bên trên các ứng dụng khác (Phase 2).",
+                subtitle = "Trợ lý nổi bên trên ứng dụng khác (Phase 2).",
                 onClick = {
                     context.startActivity(
                         Intent(
@@ -160,10 +164,7 @@ fun SettingsScreen(
                     )
                 },
             )
-        }
-
-        Spacer(Modifier.height(20.dp))
-        SettingsSection("Quyền riêng tư & bảo mật") {
+            SettingsDivider()
             SettingsRow(
                 icon = Icons.Outlined.Lock,
                 title = "Không lưu API key xuống đĩa",
@@ -174,12 +175,12 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Outlined.Security,
                 title = "Tương tác với ứng dụng khác",
-                subtitle = "Chỉ dùng quyền do bạn cấp. Bắt buộc xác nhận trước hành động nhạy cảm.",
+                subtitle = "Chỉ dùng quyền do bạn cấp; bắt buộc xác nhận hành động nhạy cảm.",
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        SettingsSpacer()
         SettingsSection("Giới thiệu") {
             SettingsRow(
                 icon = Icons.Outlined.Info,
@@ -190,4 +191,9 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(32.dp))
     }
+}
+
+@Composable
+private fun SettingsSpacer() {
+    Spacer(Modifier.height(20.dp))
 }

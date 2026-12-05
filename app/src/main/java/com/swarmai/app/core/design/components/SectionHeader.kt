@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
-/** Tiêu đề mục, kèm (tùy chọn) hành động bên phải. */
+/** Tiêu đề mục — phân cấp rõ ràng, gọn. */
 @Composable
 fun SectionHeader(
     title: String,
@@ -21,7 +21,7 @@ fun SectionHeader(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )

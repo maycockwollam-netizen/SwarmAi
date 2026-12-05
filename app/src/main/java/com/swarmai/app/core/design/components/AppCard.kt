@@ -1,5 +1,6 @@
 package com.swarmai.app.core.design.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -15,14 +16,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Thẻ giao diện chuẩn SWARM AI — bo góc vừa phải, phẳng, không bóng
- * trừ khi cần thiết.
+ * Thẻ giao diện chuẩn SWARM AI — gọn, viền tinh tế, không bóng.
  */
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    shape: Dp = 16.dp,
+    shape: Dp = 14.dp,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -30,6 +30,7 @@ fun AppCard(
     val colors = CardDefaults.cardColors(
         containerColor = MaterialTheme.colorScheme.surface,
     )
+    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
 
     if (onClick != null) {
@@ -39,6 +40,7 @@ fun AppCard(
             shape = cardShape,
             colors = colors,
             elevation = elevation,
+            border = border,
         ) {
             CardContent(contentPadding, content)
         }
@@ -48,6 +50,7 @@ fun AppCard(
             shape = cardShape,
             colors = colors,
             elevation = elevation,
+            border = border,
         ) {
             CardContent(contentPadding, content)
         }

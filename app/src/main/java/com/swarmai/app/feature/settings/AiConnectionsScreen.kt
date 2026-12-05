@@ -2,7 +2,10 @@
 
 package com.swarmai.app.feature.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,7 +29,6 @@ import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -34,10 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -56,7 +54,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.swarmai.app.core.common.model.AiProvider
 import com.swarmai.app.core.data.ConnectionTestResult
 import com.swarmai.app.core.data.ConnectionTester
-import com.swarmai.app.core.design.components.AppCard
+import com.swarmai.app.core.design.components.SwarmButton
+import com.swarmai.app.core.design.components.SwarmButtonStyle
+import com.swarmai.app.core.design.components.SwarmInputField
 import com.swarmai.app.core.design.theme.Dimens
 import com.swarmai.app.core.design.theme.ErrorColor
 import com.swarmai.app.core.design.theme.SuccessColor
@@ -86,7 +86,7 @@ fun AiConnectionsScreen(
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = "Trung tâm kết nối AI",
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -110,7 +110,7 @@ fun AiConnectionsScreen(
         }
 
         item {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.Top) {
                 Icon(
                     imageVector = Icons.Outlined.Lock,
@@ -148,10 +148,12 @@ private fun ProviderEditor(
     var saved by remember(provider.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    AppCard(
-        shape = 14.dp,
-        contentPadding = PaddingValues(16.dp),
-        onClick = { expanded = !expanded; saved = false },
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp))
+            .clickable { expanded = !expanded; saved = false }
+            .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -174,7 +176,7 @@ private fun ProviderEditor(
                 )
             }
             ProviderConnectionLabel(configured = provider.isConfigured)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             Icon(
                 imageVector = Icons.Outlined.KeyboardArrowDown,
                 contentDescription = null,
@@ -186,35 +188,24 @@ private fun ProviderEditor(
             Spacer(Modifier.height(16.dp))
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 FieldLabel("Base URL")
-                OutlinedTextField(
+                SwarmInputField(
                     value = baseUrl,
                     onValueChange = { baseUrl = it; saved = false },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(provider.defaultBaseUrl.ifEmpty { "https://…" }) },
-                    shape = RoundedCornerShape(12.dp),
+                    placeholder = provider.defaultBaseUrl.ifEmpty { "https://…" },
                     singleLine = true,
-                    colors = swarmFieldColors(),
                 )
 
                 FieldLabel("API Key")
-                OutlinedTextField(
+                SwarmInputField(
                     value = apiKey,
                     onValueChange = { apiKey = it; saved = false },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Nhập API key của bạn") },
-                    shape = RoundedCornerShape(12.dp),
+                    placeholder = "Nhập API key của bạn",
                     singleLine = true,
+                    trailingIcon = if (showKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                    onTrailingClick = { showKey = !showKey },
                     visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    trailingIcon = {
-                        IconButton(onClick = { showKey = !showKey }) {
-                            Icon(
-                                imageVector = if (showKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                contentDescription = if (showKey) "Ẩn key" else "Hiện key",
-                            )
-                        }
-                    },
-                    colors = swarmFieldColors(),
                 )
 
                 FieldLabel("Mô hình AI")
@@ -225,13 +216,11 @@ private fun ProviderEditor(
                 )
 
                 testResult?.let { result ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = result.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (result.ok) SuccessColor else ErrorColor,
-                        )
-                    }
+                    Text(
+                        text = result.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (result.ok) SuccessColor else ErrorColor,
+                    )
                 }
 
                 if (saved) {
@@ -242,10 +231,9 @@ private fun ProviderEditor(
                     )
                 }
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    OutlinedButton(
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SwarmButton(
+                        text = if (testing) "Đang kiểm tra…" else "Kiểm tra kết nối",
                         onClick = {
                             scope.launch {
                                 testing = true
@@ -254,23 +242,19 @@ private fun ProviderEditor(
                             }
                         },
                         enabled = !testing,
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(Icons.Outlined.NetworkCheck, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (testing) "Đang kiểm tra…" else "Kiểm tra kết nối")
-                    }
-                    Button(
+                        icon = Icons.Outlined.NetworkCheck,
+                        style = SwarmButtonStyle.Secondary,
+                        size = com.swarmai.app.core.design.components.SwarmButtonSize.Compact,
+                    )
+                    SwarmButton(
+                        text = "Lưu",
                         onClick = {
                             onSave(baseUrl.trim(), selectedModel, apiKey.trim())
                             saved = true
                         },
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Lưu")
-                    }
+                        icon = Icons.Outlined.Save,
+                        size = com.swarmai.app.core.design.components.SwarmButtonSize.Compact,
+                    )
                 }
             }
         }
@@ -317,8 +301,11 @@ private fun ModelDropdown(
             modifier = Modifier
                 .fillMaxWidth()
                 .menuAnchor(MenuAnchorType.PrimaryNotEditable),
-            shape = RoundedCornerShape(12.dp),
-            colors = swarmFieldColors(),
+            shape = RoundedCornerShape(10.dp),
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            ),
         )
         ExposedDropdownMenu(
             expanded = expanded,
@@ -337,12 +324,3 @@ private fun ModelDropdown(
         }
     }
 }
-
-@Composable
-private fun swarmFieldColors() =
-    OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = MaterialTheme.colorScheme.primary,
-        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-        focusedContainerColor = Color.Transparent,
-        unfocusedContainerColor = Color.Transparent,
-    )

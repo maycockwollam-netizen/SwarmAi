@@ -18,15 +18,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,71 +42,98 @@ import androidx.compose.ui.unit.dp
 import com.swarmai.app.core.common.model.Agent
 import com.swarmai.app.core.common.model.AgentStatus
 import com.swarmai.app.core.common.model.Task
+import com.swarmai.app.core.common.model.TaskStatus
 import com.swarmai.app.core.common.model.TimelineEntry
 import com.swarmai.app.core.common.util.TimeFormatter
-import com.swarmai.app.core.design.components.AppCard
 import com.swarmai.app.core.design.components.EmptyState
+import com.swarmai.app.core.design.components.SwarmButton
+import com.swarmai.app.core.design.components.SwarmButtonStyle
 import com.swarmai.app.core.design.components.TaskStatusBadge
 import com.swarmai.app.core.design.components.taskTypeIcon
 import com.swarmai.app.core.design.theme.accentColorFor
 
-/** Thanh kết quả nhiệm vụ đang chạy trên đầu workspace. */
+/** Thanh tiêu đề nhiệm vụ đang chạy trên đầu workspace. */
 @Composable
 fun TaskSummary(
     task: Task,
     previewRunning: Boolean,
     modifier: Modifier = Modifier,
     onStopPreview: () -> Unit,
+    onCancel: () -> Unit,
 ) {
-    AppCard(modifier = modifier, shape = 14.dp, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .background(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                        RoundedCornerShape(11.dp),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = taskTypeIcon(task.type),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+    var menuOpen by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp))
+            .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = taskTypeIcon(task.type),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = task.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (previewRunning) "Bản mô phỏng giao diện — không phải hoạt động thật"
+                else task.status.label,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (previewRunning) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        if (previewRunning) {
+            TextButton(onClick = onStopPreview) {
+                Icon(Icons.Filled.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Dừng", style = MaterialTheme.typography.labelMedium)
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = task.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = if (previewRunning) "Mô phỏng giao diện — dữ liệu không phải hoạt động thật"
-                    else task.status.label,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (previewRunning) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            if (!previewRunning) {
+        } else {
+            if (!task.status.isFinal) {
                 TaskStatusBadge(task.status)
-            } else {
-                TextButton(onClick = onStopPreview) {
-                    Icon(
-                        imageVector = Icons.Filled.Stop,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text("Dừng")
+                Spacer(Modifier.width(4.dp))
+                Box {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            imageVector = Icons.Outlined.MoreVert,
+                            contentDescription = "Tùy chọn",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Hủy nhiệm vụ") },
+                            leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                menuOpen = false
+                                onCancel()
+                            },
+                        )
+                    }
                 }
+            } else {
+                TaskStatusBadge(task.status)
             }
         }
     }
@@ -150,7 +184,7 @@ fun AgentStatusStrip(
     }
 }
 
-/** Dòng thời gian hoạt động của nhiệm vụ. */
+/** Dòng thời gian hoạt động của nhiệm vụ — gọn, dễ đọc. */
 @Composable
 fun ActivityTimeline(
     entries: List<TimelineEntry>,
@@ -158,14 +192,14 @@ fun ActivityTimeline(
 ) {
     Column(modifier = modifier) {
         Text(
-            text = "Dòng thời gian hoạt động",
+            text = "Hoạt động",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 8.dp),
+            modifier = Modifier.padding(bottom = 6.dp),
         )
         if (entries.isEmpty()) {
             Text(
-                text = "Chưa có sự kiện nào cho nhiệm vụ này.",
+                text = "Chưa có sự kiện nào.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -189,7 +223,7 @@ private fun TimelineRow(entry: TimelineEntry) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = 5.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Box(
@@ -204,6 +238,7 @@ private fun TimelineRow(entry: TimelineEntry) {
                 text = entry.message,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
             )
             Text(
                 text = TimeFormatter.clockTime(entry.timestamp),
@@ -214,7 +249,7 @@ private fun TimelineRow(entry: TimelineEntry) {
     }
 }
 
-/** Trạng thái trống của Workspace — hướng dẫn và khởi động bản xem trước UI. */
+/** Trạng thái trống của Workspace — hướng dẫn rõ ràng khi chưa có nhiệm vụ. */
 @Composable
 fun EmptyWorkspace(
     onStartPreview: () -> Unit,
@@ -224,16 +259,16 @@ fun EmptyWorkspace(
         EmptyState(
             icon = Icons.Outlined.GridView,
             title = "Workspace đang trống",
-            description = "Tạo nhiệm vụ từ màn hình Home. Khi đội ngũ Agent phối hợp, " +
-                "con trỏ màu của từng Agent sẽ xuất hiện tại đây theo sự kiện thực tế.",
+            description = "Tạo nhiệm vụ từ Home. Khi Agent thực sự làm việc, con trỏ của từng " +
+                "Agent sẽ xuất hiện tại đây theo sự kiện thực tế.",
         )
-        TextButton(
+        Spacer(Modifier.height(4.dp))
+        SwarmButton(
+            text = "Mở bản xem trước (mô phỏng UI)",
             onClick = onStartPreview,
+            style = SwarmButtonStyle.Secondary,
+            size = com.swarmai.app.core.design.components.SwarmButtonSize.Compact,
             modifier = Modifier.align(Alignment.CenterHorizontally),
-        ) {
-            Text("Xem trước giao diện (mô phỏng UI)")
-            Spacer(Modifier.width(4.dp))
-            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
-        }
+        )
     }
 }

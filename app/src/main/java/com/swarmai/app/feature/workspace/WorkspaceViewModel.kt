@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 enum class WorkspaceMode(val label: String) {
     Canvas("Canvas"),
     Split("Chia đôi"),
+    Preview("Preview"),
 }
 
 data class WorkspaceUiState(
@@ -90,6 +91,17 @@ class WorkspaceViewModel(
 
     fun setMode(mode: WorkspaceMode) {
         _uiState.update { it.copy(mode = mode) }
+    }
+
+    /** Chọn chế độ hiển thị. Preview tự khởi động bản mô phỏng UI nếu chưa có nhiệm vụ thật. */
+    fun selectMode(mode: WorkspaceMode) {
+        if (mode == WorkspaceMode.Preview &&
+            _uiState.value.activeTask == null &&
+            !_uiState.value.previewRunning
+        ) {
+            startPreview()
+        }
+        setMode(mode)
     }
 
     /** Chạy kịch bản mô phỏng UI (được dán nhãn rõ ràng, không phải hoạt động thật). */
@@ -175,6 +187,18 @@ class WorkspaceViewModel(
             delay(900)
             _uiState.update { it.copy(previewRunning = false, activeTask = null) }
         }
+    }
+
+    /** Hủy nhiệm vụ thật đang chạy (không áp dụng cho bản mô phỏng). */
+    fun cancelActiveTask() {
+        val task = _uiState.value.activeTask ?: return
+        if (task.id == "preview") {
+            stopPreview()
+            return
+        }
+        taskRepository.updateStatus(task.id, TaskStatus.Canceled)
+        resetAgentsToIdle()
+        _uiState.update { it.copy(cursors = emptyList(), activeTask = null) }
     }
 
     fun stopPreview() {
