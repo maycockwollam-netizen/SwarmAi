@@ -1,6 +1,10 @@
 package com.swarmai.app.core.design.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,11 +20,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.swarmai.app.core.design.theme.rememberReduceMotion
 
 enum class SwarmButtonStyle { Primary, Secondary, Ghost }
 
@@ -46,11 +54,31 @@ fun SwarmButton(
 ) {
     val shape = RoundedCornerShape(size.corner)
     val iconSize = 16.dp
+    val reduceMotion = rememberReduceMotion()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = when {
+            !enabled -> 1f
+            pressed -> 0.97f
+            else -> 1f
+        },
+        animationSpec = spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+        ),
+        label = "press",
+    )
+    val pressModifier = if (reduceMotion) modifier else modifier.graphicsLayer {
+        scaleX = pressScale
+        scaleY = pressScale
+    }
     when (style) {
         SwarmButtonStyle.Primary -> androidx.compose.material3.Button(
             onClick = onClick,
             enabled = enabled,
-            modifier = modifier,
+            interactionSource = interaction,
+            modifier = pressModifier,
             shape = shape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -65,7 +93,8 @@ fun SwarmButton(
         SwarmButtonStyle.Secondary -> OutlinedButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = modifier,
+            interactionSource = interaction,
+            modifier = pressModifier,
             shape = shape,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = size.padding, vertical = 0.dp),
@@ -76,7 +105,8 @@ fun SwarmButton(
         SwarmButtonStyle.Ghost -> TextButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = modifier,
+            interactionSource = interaction,
+            modifier = pressModifier,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = size.padding, vertical = 0.dp),
         ) {
             ButtonContent(text, icon, iconSize, color = MaterialTheme.colorScheme.primary)

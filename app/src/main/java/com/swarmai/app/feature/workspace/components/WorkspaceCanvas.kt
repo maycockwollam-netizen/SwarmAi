@@ -1,5 +1,10 @@
 package com.swarmai.app.feature.workspace.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -40,6 +45,7 @@ import com.swarmai.app.core.common.model.AgentCursor
 import com.swarmai.app.core.common.model.AgentRole
 import com.swarmai.app.core.common.model.AgentStatus
 import com.swarmai.app.core.design.theme.accentColorFor
+import com.swarmai.app.core.design.theme.rememberReduceMotion
 import kotlin.math.roundToInt
 
 /**
@@ -80,7 +86,14 @@ fun AgentCanvas(
         if (showNodes && agents.isNotEmpty() && canvasSize.width > 0) {
             WorkflowNodesLayer(agents = agents, canvasSize = canvasSize, modifier = Modifier.fillMaxSize())
         }
-        if (cursorEffectsEnabled && cursors.isNotEmpty()) {
+        val reduceMotion = rememberReduceMotion()
+        AnimatedVisibility(
+            visible = cursorEffectsEnabled && cursors.isNotEmpty(),
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(tween(if (reduceMotion) 0 else 220)) +
+                scaleIn(initialScale = 0.96f, animationSpec = tween(if (reduceMotion) 0 else 220)),
+            exit = fadeOut(tween(if (reduceMotion) 0 else 160)),
+        ) {
             AgentCursorLayer(cursors = cursors, canvasSize = canvasSize, modifier = Modifier.fillMaxSize())
         }
     }
@@ -198,10 +211,11 @@ private fun AgentMiniAvatar(role: AgentRole, active: Boolean) {
             .background(accent.copy(alpha = if (active) 0.30f else 0.14f)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = role.glyph,
-            style = MaterialTheme.typography.labelSmall,
-            color = accent,
+        androidx.compose.material3.Icon(
+            imageVector = com.swarmai.app.core.design.components.agentRoleIcon(role),
+            contentDescription = role.displayName,
+            modifier = Modifier.size(18.dp),
+            tint = accent,
         )
     }
 }
@@ -235,14 +249,16 @@ private fun AgentCursorItem(
 ) {
     val targetX = cursor.x * canvasSize.width
     val targetY = cursor.y * canvasSize.height
+    val reduceMotion = rememberReduceMotion()
+    val dur = if (reduceMotion) 0 else 480
     val animatedX by animateFloatAsState(
         targetValue = targetX,
-        animationSpec = tween(durationMillis = 480),
+        animationSpec = tween(durationMillis = dur),
         label = "cursorX",
     )
     val animatedY by animateFloatAsState(
         targetValue = targetY,
-        animationSpec = tween(durationMillis = 480),
+        animationSpec = tween(durationMillis = dur),
         label = "cursorY",
     )
     val accent = accentColorFor(cursor.agentRole)

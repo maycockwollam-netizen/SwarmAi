@@ -1,6 +1,17 @@
 package com.swarmai.app.feature.home
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.swarmai.app.assistant.AssistantServiceState
+import com.swarmai.app.assistant.FloatingAssistantController
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +45,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +60,7 @@ import com.swarmai.app.core.common.util.TimeFormatter
 import com.swarmai.app.core.design.components.EmptyState
 import com.swarmai.app.core.design.components.SectionHeader
 import com.swarmai.app.core.design.components.SwarmButton
+import com.swarmai.app.core.design.components.SwarmButtonSize
 import com.swarmai.app.core.design.components.SwarmButtonStyle
 import com.swarmai.app.core.design.components.SwarmInputField
 import com.swarmai.app.core.design.components.SwarmLogo
@@ -84,7 +97,9 @@ fun HomeScreen(
                 connected = hasProvider,
                 onOpenSettings = onOpenSettings,
             )
-            Spacer(Modifier.height(Dimens.SpaceXl))
+            Spacer(Modifier.height(Dimens.SpaceMd))
+            FloatingAssistantCard()
+            Spacer(Modifier.height(Dimens.SpaceLg))
 
             GreetingSection()
             Spacer(Modifier.height(Dimens.SpaceMd))
@@ -271,6 +286,7 @@ private fun ActionTile(
     Column(
         modifier = modifier
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
             .padding(vertical = 12.dp)
             .then(Modifier.clickable(onClick = onClick)),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -303,6 +319,7 @@ private fun RecentTaskRow(task: Task, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -349,6 +366,102 @@ private fun RecentTaskRow(task: Task, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.outlineVariant,
                 )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun FloatingAssistantCard() {
+    val context = LocalContext.current
+    val isRunning by AssistantServiceState.isRunning.collectAsStateWithLifecycle()
+    val overlayGranted = remember(context) { FloatingAssistantController.canDrawOverlays(context) }
+    val notifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+            .padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Floating Assistant",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            val pillColor = if (isRunning) SuccessColor else MaterialTheme.colorScheme.onSurfaceVariant
+            Row(
+                modifier = Modifier
+                    .background(pillColor.copy(alpha = 0.12f), RoundedCornerShape(50))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(6.dp).background(pillColor, CircleShape))
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = if (isRunning) "Đang chạy" else "Đã tắt",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = pillColor,
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (overlayGranted)
+                "Overlay: đã cấp quyền hiển thị trên ứng dụng khác."
+            else "Cần quyền hiển thị trên ứng dụng khác để chạy assistant.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (isRunning) {
+                SwarmButton(
+                    text = "Dừng assistant",
+                    onClick = { FloatingAssistantController.stop(context) },
+                    style = SwarmButtonStyle.Secondary,
+                    size = SwarmButtonSize.Compact,
+                )
+            } else {
+                SwarmButton(
+                    text = "Bật assistant",
+                    onClick = {
+                        if (!overlayGranted) {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}"),
+                                ),
+                            )
+                        } else {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            FloatingAssistantController.start(context)
+                        }
+                    },
+                    enabled = true,
+                    size = SwarmButtonSize.Compact,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (!overlayGranted) {
+                androidx.compose.material3.TextButton(onClick = {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:${context.packageName}"),
+                        ),
+                    )
+                }) {
+                    Text("Cấp quyền", style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
     }
