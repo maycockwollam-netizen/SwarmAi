@@ -2,7 +2,8 @@
 
 package com.swarmai.app.feature.agents
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,12 +11,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -36,13 +39,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.swarmai.app.core.common.model.Agent
+import com.swarmai.app.core.common.model.TimelineEntry
+import com.swarmai.app.core.common.util.TimeFormatter
 import com.swarmai.app.core.design.components.AgentAvatar
 import com.swarmai.app.core.design.components.AgentStatusBadge
-import com.swarmai.app.core.design.components.AppCard
-import com.swarmai.app.core.design.components.SettingsDivider
-import com.swarmai.app.core.design.components.SwitchRow
+import com.swarmai.app.core.design.components.SectionHeader
 import com.swarmai.app.core.design.theme.Dimens
-import com.swarmai.app.core.common.model.Agent
+import com.swarmai.app.core.design.theme.accentColorFor
 
 @Composable
 fun AgentDetailScreen(
@@ -52,7 +56,9 @@ fun AgentDetailScreen(
 ) {
     val agents by viewModel.agents.collectAsStateWithLifecycle()
     val models by viewModel.availableModels.collectAsStateWithLifecycle()
+    val recent by viewModel.recentActivity.collectAsStateWithLifecycle()
     val agent = agents.firstOrNull { it.id == agentId }
+    val activity = recent[agentId].orEmpty()
 
     Column(
         modifier = Modifier
@@ -61,14 +67,22 @@ fun AgentDetailScreen(
             .padding(horizontal = Dimens.PagePadding),
     ) {
         Spacer(Modifier.height(6.dp))
-        IconButton(onClick = onBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "Quay lại",
-                tint = MaterialTheme.colorScheme.onSurface,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = "Quay lại",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = "Chi tiết Agent",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
 
         if (agent == null) {
             Text(
@@ -79,88 +93,177 @@ fun AgentDetailScreen(
             return@Column
         }
 
-        AgentDetailContent(
+        AgentHero(agent = agent)
+        Spacer(Modifier.height(Dimens.SpaceXl))
+
+        ModelConfigCard(
             agent = agent,
             availableModels = models,
             onSetModel = { model -> viewModel.setModel(agent.id, model) },
             onToggleEnabled = { enabled -> viewModel.setEnabled(agent.id, enabled) },
         )
+        Spacer(Modifier.height(Dimens.SpaceLg))
+
+        InfoCard(agent = agent)
+        Spacer(Modifier.height(Dimens.SpaceLg))
+
+        SectionHeader("Hoạt động gần đây")
+        Spacer(Modifier.height(Dimens.SpaceSm))
+        if (activity.isEmpty()) {
+            Text(
+                text = "Chưa có hoạt động gần đây.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            activity.forEach { entry ->
+                ActivityRow(entry = entry)
+            }
+        }
         Spacer(Modifier.height(32.dp))
     }
 }
 
 @Composable
-private fun AgentDetailContent(
+private fun AgentHero(agent: Agent) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AgentAvatar(role = agent.role, size = 64.dp)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = agent.role.displayName,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = agent.role.description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        AgentStatusBadge(agent.status)
+    }
+}
+
+@Composable
+private fun ModelConfigCard(
     agent: Agent,
     availableModels: List<String>,
     onSetModel: (String) -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
 ) {
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp))
+            .padding(16.dp),
     ) {
-        AgentAvatar(role = agent.role, size = 72.dp)
-        Spacer(Modifier.height(12.dp))
         Text(
-            text = agent.role.displayName,
-            style = MaterialTheme.typography.headlineMedium,
+            text = "Cấu hình",
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = agent.role.description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(10.dp))
-        AgentStatusBadge(agent.status)
-    }
-
-    Spacer(Modifier.height(28.dp))
-
-    AppCard(shape = 14.dp) {
-        ModelSelector(
-            agent = agent,
-            availableModels = availableModels,
-            onSetModel = onSetModel,
-        )
-        SettingsDivider()
-        SwitchRow(
-            icon = Icons.Outlined.Lightbulb,
-            title = "Bật Agent này",
-            subtitle = "Tắt để bộ điều phối không phân công việc cho Agent này.",
-            checked = agent.enabled,
-            onCheckedChange = onToggleEnabled,
-        )
-    }
-
-    Spacer(Modifier.height(16.dp))
-
-    AppCard(shape = 14.dp) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                text = "Nhiệm vụ hiện tại",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Spacer(Modifier.height(12.dp))
+        ModelSelector(agent = agent, availableModels = availableModels, onSetModel = onSetModel)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Outlined.History,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Bật Agent này",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Tắt để bộ điều phối không phân công việc cho Agent này.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = agent.enabled, onCheckedChange = onToggleEnabled)
+        }
+    }
+}
+
+@Composable
+private fun InfoCard(agent: Agent) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp))
+            .padding(16.dp),
+    ) {
+        Text(
+            text = "Thông tin",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(12.dp))
+        InfoLine(label = "Mô hình", value = agent.model)
+        Spacer(Modifier.height(8.dp))
+        InfoLine(label = "Vai trò", value = agent.role.description)
+        Spacer(Modifier.height(8.dp))
+        InfoLine(label = "Nhiệm vụ hiện tại", value = agent.currentTask ?: "Đang chờ phân công")
+    }
+}
+
+@Composable
+private fun InfoLine(label: String, value: String) {
+    Row(verticalAlignment = Alignment.Top) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(120.dp),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun ActivityRow(entry: TimelineEntry) {
+    val accent = entry.agentRole?.let { accentColorFor(it) }
+        ?: MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            Modifier
+                .padding(top = 4.dp)
+                .size(8.dp)
+                .background(accent.copy(alpha = 0.85f), RoundedCornerShape(50)),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
             Text(
-                text = agent.currentTask ?: "Đang chờ phân công",
+                text = entry.message,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            Text(
+                text = TimeFormatter.clockTime(entry.timestamp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
-
-    Spacer(Modifier.height(16.dp))
-
-    Text(
-        text = "Bộ điều phối chỉ phân công Agent này khi cần thiết cho nhiệm vụ. " +
-            "Không phải mọi nhiệm vụ đều sử dụng toàn bộ đội ngũ.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 @Composable
@@ -175,13 +278,13 @@ private fun ModelSelector(
 
     LaunchedEffect(agent.model) { selected = agent.model }
 
-    Column(Modifier.padding(16.dp)) {
+    Column {
         Text(
             text = "Mô hình AI",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         ExposedDropdownMenuBox(
             expanded = expanded,
             onExpandedChange = { expanded = !expanded },

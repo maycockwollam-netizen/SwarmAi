@@ -92,10 +92,10 @@ fun SettingsRow(
 fun SwitchRow(
     icon: ImageVector,
     title: String,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
