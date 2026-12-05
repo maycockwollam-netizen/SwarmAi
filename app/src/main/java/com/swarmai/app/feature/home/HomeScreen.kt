@@ -8,8 +8,17 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.DisposableEffect
 import com.swarmai.app.assistant.AssistantServiceState
+import com.swarmai.app.assistant.AssistantState
 import com.swarmai.app.assistant.FloatingAssistantController
+import com.swarmai.app.assistant.decideAssistantAction
+import com.swarmai.app.assistant.shouldRequestNotificationPermission
+import com.swarmai.app.assistant.AssistantAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -372,14 +382,39 @@ private fun RecentTaskRow(task: Task, onClick: () -> Unit) {
 }
 
 
+
+
 @Composable
 private fun FloatingAssistantCard() {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val assistantState by AssistantServiceState.state.collectAsStateWithLifecycle()
     val isRunning by AssistantServiceState.isRunning.collectAsStateWithLifecycle()
-    val overlayGranted = remember(context) { FloatingAssistantController.canDrawOverlays(context) }
+    val lastError by AssistantServiceState.lastError.collectAsStateWithLifecycle()
+    // Trạng thái quyền THỰC — re-check mỗi khi Activity về foreground (ON_RESUME).
+    var overlayGranted by remember { mutableStateOf(FloatingAssistantController.canDrawOverlays(context)) }
+    var notifGranted by remember {
+        mutableStateOf(FloatingAssistantController.canPostNotifications(context))
+    }
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { }
+    ) { granted ->
+        notifGranted = granted
+        // Quyền notification không chặn FGS trên Android 13+ — khởi động sau callback.
+        FloatingAssistantController.start(context)
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                overlayGranted = FloatingAssistantController.canDrawOverlays(context)
+                notifGranted = FloatingAssistantController.canPostNotifications(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val action = decideAssistantAction(overlayGranted, isRunning)
 
     Column(
         modifier = Modifier
@@ -389,13 +424,20 @@ private fun FloatingAssistantCard() {
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            SwarmLogo(size = 20.dp)
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = "Floating Assistant",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            val pillColor = if (isRunning) SuccessColor else MaterialTheme.colorScheme.onSurfaceVariant
+            val pillColor = when (assistantState) {
+                AssistantState.RUNNING -> SuccessColor
+                AssistantState.STARTING -> MaterialTheme.colorScheme.primary
+                AssistantState.ERROR -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
             Row(
                 modifier = Modifier
                     .background(pillColor.copy(alpha = 0.12f), RoundedCornerShape(50))
@@ -405,7 +447,13 @@ private fun FloatingAssistantCard() {
                 Box(Modifier.size(6.dp).background(pillColor, CircleShape))
                 Spacer(Modifier.width(5.dp))
                 Text(
-                    text = if (isRunning) "Đang chạy" else "Đã tắt",
+                    text = when (assistantState) {
+                        AssistantState.RUNNING -> "Đang chạy"
+                        AssistantState.STARTING -> "Đang khởi động"
+                        AssistantState.STOPPING -> "Đang dừng"
+                        AssistantState.ERROR -> "Lỗi"
+                        AssistantState.STOPPED -> if (overlayGranted) "Sẵn sàng" else "Chưa cấp quyền"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = pillColor,
                 )
@@ -413,54 +461,74 @@ private fun FloatingAssistantCard() {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = if (overlayGranted)
-                "Overlay: đã cấp quyền hiển thị trên ứng dụng khác."
-            else "Cần quyền hiển thị trên ứng dụng khác để chạy assistant.",
+            text = when {
+                !overlayGranted -> "Cần quyền hiển thị trên ứng dụng khác (Display over other apps) để chạy assistant."
+                assistantState == AssistantState.RUNNING -> "Assistant đang hiển thị bong bóng trên màn hình."
+                assistantState == AssistantState.ERROR -> "Lỗi khởi động. Xem thông báo bên dưới hoặc logcat (-s SwarmAssistant)."
+                !notifGranted -> "Cần quyền thông báo để hiện thông báo service."
+                else -> "Sẵn sàng. Nhấn Bật để khởi động assistant."
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (lastError != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = lastError.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (isRunning) {
-                SwarmButton(
-                    text = "Dừng assistant",
-                    onClick = { FloatingAssistantController.stop(context) },
-                    style = SwarmButtonStyle.Secondary,
-                    size = SwarmButtonSize.Compact,
-                )
-            } else {
-                SwarmButton(
-                    text = "Bật assistant",
-                    onClick = {
-                        if (!overlayGranted) {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:${context.packageName}"),
-                                ),
-                            )
-                        } else {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            when (action) {
+                AssistantAction.OpenOverlaySettings -> {
+                    SwarmButton(
+                        text = "Cấp quyền hiển thị nổi",
+                        onClick = {
+                            FloatingAssistantController.clearLastError()
+                            FloatingAssistantController.openOverlaySettings(context)
+                        },
+                        size = SwarmButtonSize.Compact,
+                    )
+                }
+                AssistantAction.Stop -> {
+                    SwarmButton(
+                        text = "Dừng assistant",
+                        onClick = { FloatingAssistantController.stop(context) },
+                        style = SwarmButtonStyle.Secondary,
+                        size = SwarmButtonSize.Compact,
+                    )
+                }
+                AssistantAction.Start -> {
+                    SwarmButton(
+                        text = "Bật assistant",
+                        onClick = {
+                            FloatingAssistantController.clearLastError()
+                            if (!overlayGranted) {
+                                FloatingAssistantController.openOverlaySettings(context)
+                            } else {
+                                if (shouldRequestNotificationPermission(Build.VERSION.SDK_INT, notifGranted)) {
+                                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    FloatingAssistantController.start(context)
+                                }
                             }
-                            FloatingAssistantController.start(context)
-                        }
-                    },
-                    enabled = true,
-                    size = SwarmButtonSize.Compact,
-                )
+                        },
+                        size = SwarmButtonSize.Compact,
+                    )
+                }
             }
             Spacer(Modifier.weight(1f))
             if (!overlayGranted) {
                 androidx.compose.material3.TextButton(onClick = {
-                    context.startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:${context.packageName}"),
-                        ),
-                    )
+                    FloatingAssistantController.openOverlaySettings(context)
                 }) {
-                    Text("Cấp quyền", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        "Mở Cài đặt",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
             }
         }
