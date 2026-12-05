@@ -10,3 +10,7 @@ captures/
 *.apk
 *.aab
 .DS_Store
+# Dev artifacts (skills, agent memory, CLI lock)
+.agents/
+.openhands/
+skills-lock.json
