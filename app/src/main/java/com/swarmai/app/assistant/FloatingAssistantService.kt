@@ -89,31 +89,39 @@ class FloatingAssistantService : Service(), LifecycleOwner {
 
     override fun onCreate() {
         super.onCreate()
+        Log.d(TAG, "SERVICE_CREATED")
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
+        AssistantServiceState.update(AssistantState.STARTING)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        AssistantServiceState.setRunning(true)
         createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Log.d(TAG, "SERVICE_STARTED (api=${Build.VERSION.SDK_INT}, overlay=${Settings.canDrawOverlays(this)})")
+        Log.d(TAG, "OVERLAY_PERMISSION_CHECKED")
         if (!Settings.canDrawOverlays(this)) {
-            Log.e(TAG, "BUBBLE_ADD_FAILED -> overlay permission missing at service start")
-            AssistantServiceState.setRunning(false)
+            Log.e(TAG, "OVERLAY_ATTACH_FAILED -> permission missing at service start")
+            AssistantServiceState.setError("Thiếu quyền hiển thị trên ứng dụng khác.")
+            AssistantServiceState.update(AssistantState.ERROR)
             stopSelf()
             return START_NOT_STICKY
         }
         startForeground(NOTIFICATION_ID, buildNotification())
+        Log.d(TAG, "FOREGROUND_STARTED")
         lifecycleRegistry.currentState = Lifecycle.State.STARTED
         if (overlayView == null) {
             try {
                 attachOverlay()
             } catch (e: Exception) {
-                Log.e(TAG, "BUBBLE_ADD_FAILED -> ${e.message}", e)
-                AssistantServiceState.setRunning(false)
+                Log.e(TAG, "OVERLAY_ATTACH_FAILED -> ${e.message}", e)
+                AssistantServiceState.setError("Không tạo được bong bóng: ${e.message}")
+                AssistantServiceState.update(AssistantState.ERROR)
                 stopSelf()
+                return START_NOT_STICKY
             }
         }
+        AssistantServiceState.update(AssistantState.RUNNING)
+        Log.d(TAG, "ASSISTANT_READY")
         return START_STICKY
     }
 
@@ -122,11 +130,14 @@ class FloatingAssistantService : Service(), LifecycleOwner {
     override fun onDestroy() {
         Log.d(TAG, "SERVICE_STOPPED -> cleanup")
         positionAnimator?.cancel()
-        overlayView?.let { windowManager.removeView(it) }
+        overlayView?.let {
+            Log.d(TAG, "OVERLAY_DETACHED")
+            windowManager.removeView(it)
+        }
         overlayView = null
         overlayParams = null
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
-        AssistantServiceState.setRunning(false)
+        AssistantServiceState.update(AssistantState.STOPPED)
         super.onDestroy()
     }
 
@@ -136,7 +147,7 @@ class FloatingAssistantService : Service(), LifecycleOwner {
             Log.e(TAG, "BUBBLE_ADD_FAILED -> overlay permission revoked before addView")
             throw IllegalStateException("Overlay permission không có ngay trước khi thêm bong bóng")
         }
-        Log.d(TAG, "BUBBLE_ADD_REQUESTED")
+        Log.d(TAG, "OVERLAY_ATTACH_REQUESTED")
         val density = resources.displayMetrics.density
         val startX = (resources.displayMetrics.widthPixels - 72 * density).toInt()
         val startY = (resources.displayMetrics.heightPixels * 0.28f).toInt()
@@ -165,7 +176,7 @@ class FloatingAssistantService : Service(), LifecycleOwner {
         windowManager.addView(composeView, params)
         overlayView = composeView
         overlayParams = params
-        Log.d(TAG, "BUBBLE_ADDED (view added to WindowManager)")
+        Log.d(TAG, "OVERLAY_ATTACHED (view added to WindowManager)")
     }
 
     private fun animatePositionTo(targetX: Int) {

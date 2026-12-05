@@ -14,6 +14,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.DisposableEffect
 import com.swarmai.app.assistant.AssistantServiceState
+import com.swarmai.app.assistant.AssistantState
 import com.swarmai.app.assistant.FloatingAssistantController
 import com.swarmai.app.assistant.decideAssistantAction
 import com.swarmai.app.assistant.shouldRequestNotificationPermission
@@ -387,8 +388,9 @@ private fun RecentTaskRow(task: Task, onClick: () -> Unit) {
 private fun FloatingAssistantCard() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val assistantState by AssistantServiceState.state.collectAsStateWithLifecycle()
     val isRunning by AssistantServiceState.isRunning.collectAsStateWithLifecycle()
-    val lastError by FloatingAssistantController.lastError.collectAsStateWithLifecycle()
+    val lastError by AssistantServiceState.lastError.collectAsStateWithLifecycle()
     // Trạng thái quyền THỰC — re-check mỗi khi Activity về foreground (ON_RESUME).
     var overlayGranted by remember { mutableStateOf(FloatingAssistantController.canDrawOverlays(context)) }
     var notifGranted by remember {
@@ -396,7 +398,11 @@ private fun FloatingAssistantCard() {
     }
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { granted -> notifGranted = granted }
+    ) { granted ->
+        notifGranted = granted
+        // Quyền notification không chặn FGS trên Android 13+ — khởi động sau callback.
+        FloatingAssistantController.start(context)
+    }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -426,7 +432,12 @@ private fun FloatingAssistantCard() {
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            val pillColor = if (isRunning) SuccessColor else MaterialTheme.colorScheme.onSurfaceVariant
+            val pillColor = when (assistantState) {
+                AssistantState.RUNNING -> SuccessColor
+                AssistantState.STARTING -> MaterialTheme.colorScheme.primary
+                AssistantState.ERROR -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
             Row(
                 modifier = Modifier
                     .background(pillColor.copy(alpha = 0.12f), RoundedCornerShape(50))
@@ -436,10 +447,12 @@ private fun FloatingAssistantCard() {
                 Box(Modifier.size(6.dp).background(pillColor, CircleShape))
                 Spacer(Modifier.width(5.dp))
                 Text(
-                    text = when {
-                        isRunning -> "Đang chạy"
-                        overlayGranted -> "Sẵn sàng"
-                        else -> "Chưa cấp quyền"
+                    text = when (assistantState) {
+                        AssistantState.RUNNING -> "Đang chạy"
+                        AssistantState.STARTING -> "Đang khởi động"
+                        AssistantState.STOPPING -> "Đang dừng"
+                        AssistantState.ERROR -> "Lỗi"
+                        AssistantState.STOPPED -> if (overlayGranted) "Sẵn sàng" else "Chưa cấp quyền"
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = pillColor,
@@ -450,7 +463,8 @@ private fun FloatingAssistantCard() {
         Text(
             text = when {
                 !overlayGranted -> "Cần quyền hiển thị trên ứng dụng khác (Display over other apps) để chạy assistant."
-                isRunning -> "Assistant đang hiển thị bong bóng trên màn hình."
+                assistantState == AssistantState.RUNNING -> "Assistant đang hiển thị bong bóng trên màn hình."
+                assistantState == AssistantState.ERROR -> "Lỗi khởi động. Xem thông báo bên dưới hoặc logcat (-s SwarmAssistant)."
                 !notifGranted -> "Cần quyền thông báo để hiện thông báo service."
                 else -> "Sẵn sàng. Nhấn Bật để khởi động assistant."
             },
@@ -496,8 +510,9 @@ private fun FloatingAssistantCard() {
                             } else {
                                 if (shouldRequestNotificationPermission(Build.VERSION.SDK_INT, notifGranted)) {
                                     notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    FloatingAssistantController.start(context)
                                 }
-                                FloatingAssistantController.start(context)
                             }
                         },
                         size = SwarmButtonSize.Compact,

@@ -44,13 +44,11 @@ fun shouldRequestNotificationPermission(apiLevel: Int, notifGranted: Boolean): B
  */
 object FloatingAssistantController {
 
-    private val _lastError = MutableStateFlow<String?>(null)
-    val lastError: StateFlow<String?> = _lastError.asStateFlow()
-
     val isRunning: StateFlow<Boolean> = AssistantServiceState.isRunning
+    val state: StateFlow<AssistantState> = AssistantServiceState.state
 
     fun clearLastError() {
-        _lastError.value = null
+        AssistantServiceState.clearError()
     }
 
     fun canDrawOverlays(context: Context): Boolean =
@@ -81,7 +79,7 @@ object FloatingAssistantController {
             appContext.startActivity(intent)
         }.onFailure { e ->
             Log.e(TAG, "OPEN_OVERLAY_SETTINGS_FAILED -> ${e.message}")
-            _lastError.value = "Không thể mở cài đặt quyền hiển thị nổi."
+            AssistantServiceState.setError("Không thể mở cài đặt quyền hiển thị nổi.")
         }
     }
 
@@ -91,14 +89,14 @@ object FloatingAssistantController {
      */
     fun start(context: Context): Boolean {
         val appContext = context.applicationContext
-        Log.d(TAG, "START_REQUESTED")
+        Log.d(TAG, "SERVICE_START_REQUESTED")
         if (!canDrawOverlays(appContext)) {
-            Log.d(TAG, "OVERLAY_PERMISSION_MISSING -> start refused (không giả lập)")
-            _lastError.value = "Chưa có quyền hiển thị trên ứng dụng khác."
-            AssistantServiceState.setRunning(false)
+            Log.e(TAG, "SERVICE_START_FAILED -> overlay permission missing")
+            AssistantServiceState.setError("Chưa có quyền hiển thị trên ứng dụng khác.")
+            AssistantServiceState.update(AssistantState.ERROR)
             return false
         }
-        Log.d(TAG, "OVERLAY_PERMISSION_GRANTED -> SERVICE_START_REQUESTED (api=${Build.VERSION.SDK_INT})")
+        Log.d(TAG, "OVERLAY_PERMISSION_CHECKED (granted) — starting service (api=${Build.VERSION.SDK_INT})")
         return try {
             ContextCompat.startForegroundService(
                 appContext,
@@ -106,18 +104,19 @@ object FloatingAssistantController {
             )
             true
         } catch (e: Exception) {
-            Log.e(TAG, "SERVICE_START_FAILED -> ${e.message}")
-            AssistantServiceState.setRunning(false)
-            _lastError.value = "Không thể khởi động Floating Assistant: ${e.message}"
+            Log.e(TAG, "SERVICE_START_FAILED -> ${e.message}", e)
+            AssistantServiceState.setError("Không thể khởi động Floating Assistant: ${e.message}")
+            AssistantServiceState.update(AssistantState.ERROR)
             false
         }
     }
 
     fun stop(context: Context) {
         Log.d(TAG, "STOP_REQUESTED")
+        AssistantServiceState.update(AssistantState.STOPPING)
         context.applicationContext.stopService(
             Intent(context.applicationContext, FloatingAssistantService::class.java),
         )
-        AssistantServiceState.setRunning(false)
+        // Service onDestroy sẽ đưa về STOPPED sau khi clean overlay.
     }
 }
