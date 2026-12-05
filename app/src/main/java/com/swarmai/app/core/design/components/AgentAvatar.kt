@@ -6,8 +6,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.swarmai.app.core.common.model.AgentRole
 import com.swarmai.app.core.design.theme.accentColorFor
 
-/** Avatar tối giản của Agent — vòng tròn màu nhấn kèm ký hiệu vai trò. */
+/** Avatar của Agent — bo nhẹ, mang biểu tượng vai trò riêng, không phải chữ cái. */
 @Composable
 fun AgentAvatar(
     role: AgentRole,
@@ -30,14 +31,15 @@ fun AgentAvatar(
     Box(
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(size / 3.2f))
             .background(accent.copy(alpha = alpha)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = role.glyph,
-            style = MaterialTheme.typography.labelMedium,
-            color = accent.copy(alpha = alpha + 0.6f),
+        Icon(
+            imageVector = agentRoleIcon(role),
+            contentDescription = role.displayName,
+            modifier = Modifier.size(size * 0.52f),
+            tint = accent,
         )
     }
 }
