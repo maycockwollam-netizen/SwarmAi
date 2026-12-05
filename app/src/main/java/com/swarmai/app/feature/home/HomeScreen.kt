@@ -16,6 +16,7 @@ import androidx.compose.runtime.DisposableEffect
 import com.swarmai.app.assistant.AssistantServiceState
 import com.swarmai.app.assistant.FloatingAssistantController
 import com.swarmai.app.assistant.decideAssistantAction
+import com.swarmai.app.assistant.shouldRequestNotificationPermission
 import com.swarmai.app.assistant.AssistantAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -493,7 +494,7 @@ private fun FloatingAssistantCard() {
                             if (!overlayGranted) {
                                 FloatingAssistantController.openOverlaySettings(context)
                             } else {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notifGranted) {
+                                if (shouldRequestNotificationPermission(Build.VERSION.SDK_INT, notifGranted)) {
                                     notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 }
                                 FloatingAssistantController.start(context)

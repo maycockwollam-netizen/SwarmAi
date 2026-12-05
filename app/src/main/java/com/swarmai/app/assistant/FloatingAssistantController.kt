@@ -29,6 +29,13 @@ fun decideAssistantAction(overlayGranted: Boolean, isRunning: Boolean): Assistan
 }
 
 /**
+ * Quyền Notification (Android 13+) tách biệt với quyền Overlay.
+ * Chỉ cần xin thông báo khi API >= 33 và chưa được cấp.
+ */
+fun shouldRequestNotificationPermission(apiLevel: Int, notifGranted: Boolean): Boolean =
+    apiLevel >= Build.VERSION_CODES.TIRAMISU && !notifGranted
+
+/**
  * Điều khiển khởi động / dừng Floating Assistant từ Main App.
  *
  * - Không "giả lập" trạng thái service: trạng thái running do service báo

@@ -35,7 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.collectAsState
 import com.swarmai.app.core.common.AppContainer
 import com.swarmai.app.core.common.model.AgentActivityEvent
 import com.swarmai.app.core.common.model.AgentEventType
@@ -57,7 +57,7 @@ fun AssistantPanel(
     container: AppContainer,
     onCollapse: () -> Unit,
 ) {
-    val agents by container.agentRepository.agents.collectAsStateWithLifecycle()
+    val agents by container.agentRepository.agents.collectAsState()
     var prompt by remember { mutableStateOf("") }
     var activity by remember { mutableStateOf<List<AgentActivityEvent>>(emptyList()) }
     val scope = rememberCoroutineScope()

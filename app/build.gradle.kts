@@ -12,8 +12,8 @@ android {
         applicationId = "com.swarmai.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.3.1"
+        versionCode = 6
+        versionName = "0.3.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

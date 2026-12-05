@@ -17,6 +17,10 @@ import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.core.app.NotificationCompat
 import com.swarmai.app.R
 import com.swarmai.app.SwarmApplication
@@ -31,7 +35,11 @@ import com.swarmai.app.core.design.theme.SwarmTheme
  * - Chạy như Foreground Service để duy trì khi ứng dụng đóng.
  * - Dùng chung Core Runtime (AppContainer) với Main App — không có runtime hai.
  */
-class FloatingAssistantService : Service() {
+class FloatingAssistantService : Service(), LifecycleOwner {
+
+    private val lifecycleRegistry = LifecycleRegistry(this)
+
+    override val lifecycle: Lifecycle get() = lifecycleRegistry
 
     private lateinit var windowManager: WindowManager
     private var overlayView: View? = null
@@ -81,6 +89,7 @@ class FloatingAssistantService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        lifecycleRegistry.currentState = Lifecycle.State.CREATED
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         AssistantServiceState.setRunning(true)
         createNotificationChannel()
@@ -95,6 +104,7 @@ class FloatingAssistantService : Service() {
             return START_NOT_STICKY
         }
         startForeground(NOTIFICATION_ID, buildNotification())
+        lifecycleRegistry.currentState = Lifecycle.State.STARTED
         if (overlayView == null) {
             try {
                 attachOverlay()
@@ -110,9 +120,12 @@ class FloatingAssistantService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        Log.d(TAG, "SERVICE_STOPPED -> cleanup")
         positionAnimator?.cancel()
         overlayView?.let { windowManager.removeView(it) }
         overlayView = null
+        overlayParams = null
+        lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
         AssistantServiceState.setRunning(false)
         super.onDestroy()
     }
@@ -129,6 +142,7 @@ class FloatingAssistantService : Service() {
         val startY = (resources.displayMetrics.heightPixels * 0.28f).toInt()
 
         val composeView = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(this@FloatingAssistantService)
             setContent {
                 SwarmTheme(darkTheme = isSystemInDarkTheme()) {
                     val container = (application as SwarmApplication).container

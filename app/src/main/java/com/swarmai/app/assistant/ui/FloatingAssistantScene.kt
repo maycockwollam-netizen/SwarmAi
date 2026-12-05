@@ -25,7 +25,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.collectAsState
 import com.swarmai.app.core.common.AppContainer
 import com.swarmai.app.core.design.components.SwarmLogo
 import kotlin.math.roundToInt
@@ -50,7 +50,7 @@ fun FloatingAssistantScene(
     container: AppContainer,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val tasks by container.taskRepository.tasks.collectAsStateWithLifecycle()
+    val tasks by container.taskRepository.tasks.collectAsState()
     val working = tasks.any { !it.status.isFinal }
     val density = LocalDensity.current.density
 
